@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model criteria {
+  id               Int                @id @default(autoincrement())
+  name             String
+  group_name       String
+  weight           Decimal            @db.Decimal(3, 2)
+  type             criteria_type
+  is_active        Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  evaluationdetail evaluationdetail[]
+  ratingscale      ratingscale[]
+}
+
+model employee {
+  id             Int              @id @default(autoincrement())
+  name           String
+  code           String           @unique(map: "Employee_code_key")
+  phone          String
+  birth_date     DateTime
+  status         String           @default("active")
+  user_id        Int
+  createdAt      DateTime         @default(now())
+  user           user             @relation(fields: [user_id], references: [id], map: "Employee_user_id_fkey")
+  evaluation     evaluation[]
+  periodemployee periodemployee[]
+
+  @@index([user_id], map: "Employee_user_id_fkey")
+}
+
+model evaluation {
+  id               Int                @id @default(autoincrement())
+  employee_id      Int
+  period_id        Int
+  final_score      Decimal?           @db.Decimal(10, 6)
+  rank             Int?
+  result_note      String?
+  createdAt        DateTime           @default(now())
+  employee         employee           @relation(fields: [employee_id], references: [id], map: "Evaluation_employee_id_fkey")
+  period           period             @relation(fields: [period_id], references: [id], map: "Evaluation_period_id_fkey")
+  evaluationdetail evaluationdetail[]
+
+  @@unique([employee_id, period_id], map: "Evaluation_employee_id_period_id_key")
+  @@index([period_id], map: "Evaluation_period_id_fkey")
+}
+
+model evaluationdetail {
+  id               Int        @id @default(autoincrement())
+  evaluation_id    Int
+  criteria_id      Int
+  raw_value        Decimal    @db.Decimal(10, 2)
+  calculated_score Decimal    @db.Decimal(3, 2)
+  normalized_value Decimal?   @db.Decimal(5, 4)
+  createdAt        DateTime   @default(now())
+  criteria         criteria   @relation(fields: [criteria_id], references: [id], map: "EvaluationDetail_criteria_id_fkey")
+  evaluation       evaluation @relation(fields: [evaluation_id], references: [id], map: "EvaluationDetail_evaluation_id_fkey")
+
+  @@unique([evaluation_id, criteria_id], map: "EvaluationDetail_evaluation_id_criteria_id_key")
+  @@index([criteria_id], map: "EvaluationDetail_criteria_id_fkey")
+}
+
+model period {
+  id             Int              @id @default(autoincrement())
+  month          String
+  year           Int
+  status         period_status    @default(open)
+  createdAt      DateTime         @default(now())
+  evaluation     evaluation[]
+  periodemployee periodemployee[]
+
+  @@unique([month, year], map: "Period_month_year_key")
+}
+
+model periodemployee {
+  id          Int      @id @default(autoincrement())
+  period_id   Int
+  employee_id Int
+  createdAt   DateTime @default(now())
+  employee    employee @relation(fields: [employee_id], references: [id], map: "PeriodEmployee_employee_id_fkey")
+  period      period   @relation(fields: [period_id], references: [id], map: "PeriodEmployee_period_id_fkey")
+
+  @@unique([period_id, employee_id], map: "PeriodEmployee_period_id_employee_id_key")
+  @@index([employee_id], map: "PeriodEmployee_employee_id_fkey")
+}
+
+model ratingscale {
+  id          Int      @id @default(autoincrement())
+  criteria_id Int
+  min_value   Decimal  @db.Decimal(10, 2)
+  max_value   Decimal  @db.Decimal(10, 2)
+  label       String?
+  score       Int
+  createdAt   DateTime @default(now())
+  criteria    criteria @relation(fields: [criteria_id], references: [id], map: "RatingScale_criteria_id_fkey")
+
+  @@index([criteria_id], map: "RatingScale_criteria_id_fkey")
+}
+
+model user {
+  id               Int        @id @default(autoincrement())
+  name             String
+  username         String     @unique(map: "User_username_key")
+  password         String
+  role             String
+  workshop_name    String?
+  workshop_address String?
+  createdAt        DateTime   @default(now())
+  employee         employee[]
+}
+
+enum period_status {
+  open
+  closed
+}
+
+enum criteria_type {
+  benefit
+  cost
+}
